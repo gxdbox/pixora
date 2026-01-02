@@ -25,6 +25,10 @@ LAMA_CLEANER_TIMEOUT = 60  # 秒
 # ComfyUI 配置 (扩图)
 COMFYUI_URL = os.getenv("COMFYUI_URL", "http://localhost:8188")
 COMFYUI_TIMEOUT = 120  # 秒
+COMFYUI_WORKFLOW_PATH = os.getenv(
+    "COMFYUI_WORKFLOW_PATH", 
+    "/Users/pony/Documents/code/ai/comFuUI/ComfyUI/user/default/workflows/extendPic.json"
+)
 
 # ==================== 处理参数默认值 ====================
 
@@ -55,7 +59,7 @@ RESIZE_CONFIG = {
 
 PLATFORM_PRESETS = {
     "ozon": {
-        "main": (1200, 1200),
+        "main": (900, 1200),
         "thumbnail": (200, 200),
     },
     "amazon": {
@@ -79,7 +83,7 @@ SUPPORTED_FORMATS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tiff"}
 
 # 并发处理配置
 MAX_WORKERS = os.cpu_count() or 4  # 最大工作线程数
-BATCH_SIZE = 10  # 批处理大小
+BATCH_SIZE = 1  # 批处理大小（ComfyUI 只能串行处理，设置为1）
 
 # 日志配置
 LOG_FORMAT = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"

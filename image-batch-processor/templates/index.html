@@ -79,10 +79,18 @@
                             <label class="block text-sm font-medium text-gray-700 mb-1">
                                 <i class="fas fa-folder-open mr-1"></i> 输入目录
                             </label>
-                            <input type="text" name="input_dir" id="input_dir"
-                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                                   placeholder="/path/to/input/images"
-                                   required>
+                            <div class="flex space-x-2">
+                                <input type="text" name="input_dir" id="input_dir"
+                                       class="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                       placeholder="/path/to/input/images"
+                                       required>
+                                <button type="button" onclick="openFolderPicker('input')" 
+                                        class="px-3 py-2 bg-purple-100 text-purple-600 rounded-lg hover:bg-purple-200 transition-colors"
+                                        title="选择文件夹">
+                                    <i class="fas fa-folder-plus"></i>
+                                </button>
+                            </div>
+                            <p class="text-xs text-gray-500 mt-1" id="input_dir_info"></p>
                         </div>
 
                         <!-- 输出路径 -->
@@ -90,10 +98,18 @@
                             <label class="block text-sm font-medium text-gray-700 mb-1">
                                 <i class="fas fa-folder mr-1"></i> 输出目录
                             </label>
-                            <input type="text" name="output_dir" id="output_dir"
-                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                                   placeholder="/path/to/output/images"
-                                   required>
+                            <div class="flex space-x-2">
+                                <input type="text" name="output_dir" id="output_dir"
+                                       class="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                       placeholder="/path/to/output/images"
+                                       required>
+                                <button type="button" onclick="openFolderPicker('output')" 
+                                        class="px-3 py-2 bg-purple-100 text-purple-600 rounded-lg hover:bg-purple-200 transition-colors"
+                                        title="选择文件夹">
+                                    <i class="fas fa-folder-plus"></i>
+                                </button>
+                            </div>
+                            <p class="text-xs text-gray-500 mt-1" id="output_dir_info"></p>
                         </div>
 
                         <!-- 处理步骤选择 -->
@@ -184,7 +200,7 @@
                                     class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                                     onchange="applyPreset(this.value)">
                                 <option value="">自定义</option>
-                                <option value="ozon">Ozon (1200x1200)</option>
+                                <option value="ozon">Ozon (900x1200)</option>
                                 <option value="amazon">Amazon (2000x2000)</option>
                                 <option value="shopee">Shopee (800x800)</option>
                             </select>
@@ -313,6 +329,50 @@
         </div>
     </div>
 
+    <!-- 文件夹选择器模态框 -->
+    <div id="folder-picker-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-2xl mx-4 max-h-[80vh] flex flex-col">
+            <div class="p-4 border-b flex items-center justify-between">
+                <h3 class="text-lg font-semibold text-gray-800">
+                    <i class="fas fa-folder-open mr-2 text-purple-600"></i>
+                    选择文件夹
+                </h3>
+                <button onclick="closeFolderPicker()" class="text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            <div class="p-4 border-b">
+                <div class="flex items-center space-x-2">
+                    <button onclick="navigateToParent()" class="px-3 py-2 bg-gray-100 rounded-lg hover:bg-gray-200" title="上级目录">
+                        <i class="fas fa-arrow-up"></i>
+                    </button>
+                    <input type="text" id="current-path-input" 
+                           class="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+                           placeholder="输入路径并按回车"
+                           onkeypress="if(event.key==='Enter') navigateToPath(this.value)">
+                    <button onclick="navigateToPath(document.getElementById('current-path-input').value)" 
+                            class="px-3 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700">
+                        <i class="fas fa-arrow-right"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="flex-1 overflow-y-auto p-4" id="folder-list">
+                <div class="text-gray-500 text-center py-8">加载中...</div>
+            </div>
+            <div class="p-4 border-t flex justify-between items-center">
+                <span class="text-sm text-gray-600" id="selected-path-display">未选择</span>
+                <div class="space-x-2">
+                    <button onclick="closeFolderPicker()" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300">
+                        取消
+                    </button>
+                    <button onclick="confirmFolderSelection()" class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700">
+                        确定
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- WebSocket 连接 -->
     <script>
         let ws = null;
@@ -320,7 +380,7 @@
 
         // 平台预设
         const platformPresets = {
-            ozon: { width: 1200, height: 1200 },
+            ozon: { width: 900, height: 1200 },
             amazon: { width: 2000, height: 2000 },
             shopee: { width: 800, height: 800 }
         };
@@ -331,6 +391,164 @@
                 document.getElementById('resize_height').value = platformPresets[platform].height;
             }
         }
+
+        // ==================== 文件夹选择器 ====================
+        let folderPickerTarget = null;  // 'input' 或 'output'
+        let currentPath = '/';
+        let selectedPath = '';
+
+        // 打开文件夹选择器
+        function openFolderPicker(target) {
+            folderPickerTarget = target;
+            const modal = document.getElementById('folder-picker-modal');
+            modal.classList.remove('hidden');
+            
+            // 获取当前输入框的值作为初始路径
+            const currentValue = document.getElementById(target + '_dir').value;
+            if (currentValue) {
+                navigateToPath(currentValue);
+            } else {
+                // 默认从用户目录开始
+                navigateToPath('~');
+            }
+        }
+
+        // 关闭文件夹选择器
+        function closeFolderPicker() {
+            const modal = document.getElementById('folder-picker-modal');
+            modal.classList.add('hidden');
+            folderPickerTarget = null;
+            selectedPath = '';
+        }
+
+        // 导航到指定路径
+        async function navigateToPath(path) {
+            if (!path) return;
+            
+            try {
+                const response = await fetch('/api/browse-folder', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ path: path })
+                });
+                
+                const data = await response.json();
+                
+                if (data.error) {
+                    alert(data.error);
+                    return;
+                }
+                
+                currentPath = data.current_path;
+                selectedPath = currentPath;
+                document.getElementById('current-path-input').value = currentPath;
+                document.getElementById('selected-path-display').textContent = '已选择: ' + currentPath;
+                
+                renderFolderList(data.items);
+            } catch (error) {
+                console.error('浏览文件夹失败:', error);
+                alert('浏览文件夹失败');
+            }
+        }
+
+        // 导航到上级目录
+        function navigateToParent() {
+            if (currentPath && currentPath !== '/') {
+                const parentPath = currentPath.split('/').slice(0, -1).join('/') || '/';
+                navigateToPath(parentPath);
+            }
+        }
+
+        // 渲染文件夹列表
+        function renderFolderList(items) {
+            const container = document.getElementById('folder-list');
+            
+            if (!items || items.length === 0) {
+                container.innerHTML = '<div class="text-gray-500 text-center py-8">此目录为空</div>';
+                return;
+            }
+            
+            let html = '<div class="space-y-1">';
+            
+            for (const item of items) {
+                const icon = item.is_dir ? 'fa-folder text-yellow-500' : 'fa-file text-gray-400';
+                const clickHandler = item.is_dir ? `onclick="navigateToPath('${escapeJs(item.path)}')"` : '';
+                const cursorClass = item.is_dir ? 'cursor-pointer hover:bg-purple-50' : 'cursor-default opacity-60';
+                
+                html += `
+                    <div class="flex items-center p-2 rounded-lg ${cursorClass}" ${clickHandler}>
+                        <i class="fas ${icon} mr-3"></i>
+                        <span class="flex-1 truncate">${escapeHtml(item.name)}</span>
+                        ${item.is_dir ? '<i class="fas fa-chevron-right text-gray-400"></i>' : ''}
+                    </div>
+                `;
+            }
+            
+            html += '</div>';
+            container.innerHTML = html;
+        }
+
+        // 确认选择
+        function confirmFolderSelection() {
+            if (selectedPath && folderPickerTarget) {
+                const input = document.getElementById(folderPickerTarget + '_dir');
+                input.value = selectedPath;
+                
+                // 验证目录
+                validateDirectory(folderPickerTarget, selectedPath);
+            }
+            closeFolderPicker();
+        }
+
+        // 验证目录
+        async function validateDirectory(target, path) {
+            try {
+                const response = await fetch('/api/validate-path', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ path: path, type: target })
+                });
+                
+                const data = await response.json();
+                const infoElement = document.getElementById(target + '_dir_info');
+                
+                if (data.valid) {
+                    if (data.image_count !== undefined) {
+                        infoElement.textContent = `✓ 找到 ${data.image_count} 张图片`;
+                        infoElement.className = 'text-xs text-green-600 mt-1';
+                    } else {
+                        infoElement.textContent = '✓ 目录有效';
+                        infoElement.className = 'text-xs text-green-600 mt-1';
+                    }
+                } else {
+                    infoElement.textContent = '✗ ' + data.message;
+                    infoElement.className = 'text-xs text-red-600 mt-1';
+                }
+            } catch (error) {
+                console.error('验证目录失败:', error);
+            }
+        }
+
+        // 工具函数
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function escapeJs(text) {
+            return text.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        }
+
+        // 输入框失去焦点时验证
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('input_dir').addEventListener('blur', function() {
+                if (this.value) validateDirectory('input', this.value);
+            });
+            document.getElementById('output_dir').addEventListener('blur', function() {
+                if (this.value) validateDirectory('output', this.value);
+            });
+        });
 
         // 连接 WebSocket
         function connectWebSocket() {

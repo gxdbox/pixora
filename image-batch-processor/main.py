@@ -42,6 +42,17 @@ class ProcessConfig(BaseModel):
     resize_height: int = 1200
 
 
+class BrowseFolderRequest(BaseModel):
+    """浏览文件夹请求"""
+    path: str
+
+
+class ValidatePathRequest(BaseModel):
+    """验证路径请求"""
+    path: str
+    type: str  # 'input' 或 'output'
+
+
 # ==================== WebSocket 管理器 ====================
 
 class ConnectionManager:
@@ -129,22 +140,157 @@ async def check_services():
         "comfyui": False
     }
     
-    async with httpx.AsyncClient(timeout=5) as client:
+    # 禁用代理，使用 127.0.0.1 访问本地服务
+    async with httpx.AsyncClient(timeout=5, proxy=None, trust_env=False) as client:
         # 检查 Lama Cleaner
         try:
-            response = await client.get(f"{LAMA_CLEANER_URL}/")
+            url = LAMA_CLEANER_URL.replace("localhost", "127.0.0.1")
+            response = await client.get(f"{url}/")
             results["lama_cleaner"] = response.status_code == 200
         except Exception:
             pass
         
         # 检查 ComfyUI
         try:
-            response = await client.get(f"{COMFYUI_URL}/system_stats")
+            url = COMFYUI_URL.replace("localhost", "127.0.0.1")
+            response = await client.get(f"{url}/system_stats")
             results["comfyui"] = response.status_code == 200
         except Exception:
             pass
     
     return JSONResponse(results)
+
+
+# 支持的图片格式
+SUPPORTED_IMAGE_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.webp', '.bmp', '.tiff'}
+
+
+@app.post("/api/browse-folder")
+async def browse_folder(request: BrowseFolderRequest):
+    """浏览文件夹内容"""
+    try:
+        path = request.path
+        
+        # 处理 ~ 为用户目录
+        if path.startswith('~'):
+            path = os.path.expanduser(path)
+        
+        # 转换为绝对路径
+        path = os.path.abspath(path)
+        
+        # 检查路径是否存在
+        if not os.path.exists(path):
+            return JSONResponse({"error": f"路径不存在: {path}"})
+        
+        # 如果是文件，返回其所在目录
+        if os.path.isfile(path):
+            path = os.path.dirname(path)
+        
+        # 获取目录内容
+        items = []
+        try:
+            for name in sorted(os.listdir(path)):
+                # 跳过隐藏文件
+                if name.startswith('.'):
+                    continue
+                
+                item_path = os.path.join(path, name)
+                is_dir = os.path.isdir(item_path)
+                
+                # 只显示文件夹和图片文件
+                if is_dir or os.path.splitext(name)[1].lower() in SUPPORTED_IMAGE_EXTENSIONS:
+                    items.append({
+                        "name": name,
+                        "path": item_path,
+                        "is_dir": is_dir
+                    })
+        except PermissionError:
+            return JSONResponse({"error": "没有权限访问此目录"})
+        
+        # 文件夹排在前面
+        items.sort(key=lambda x: (not x['is_dir'], x['name'].lower()))
+        
+        return JSONResponse({
+            "current_path": path,
+            "items": items
+        })
+    
+    except Exception as e:
+        logger.error(f"浏览文件夹失败: {e}")
+        return JSONResponse({"error": str(e)})
+
+
+@app.post("/api/validate-path")
+async def validate_path(request: ValidatePathRequest):
+    """验证路径"""
+    try:
+        path = request.path
+        path_type = request.type
+        
+        # 处理 ~ 为用户目录
+        if path.startswith('~'):
+            path = os.path.expanduser(path)
+        
+        # 转换为绝对路径
+        path = os.path.abspath(path)
+        
+        if path_type == 'input':
+            # 输入目录必须存在
+            if not os.path.exists(path):
+                return JSONResponse({
+                    "valid": False,
+                    "message": "目录不存在"
+                })
+            
+            if not os.path.isdir(path):
+                return JSONResponse({
+                    "valid": False,
+                    "message": "路径不是目录"
+                })
+            
+            # 统计图片数量
+            image_count = 0
+            for name in os.listdir(path):
+                if os.path.splitext(name)[1].lower() in SUPPORTED_IMAGE_EXTENSIONS:
+                    image_count += 1
+            
+            return JSONResponse({
+                "valid": True,
+                "image_count": image_count
+            })
+        
+        else:  # output
+            # 输出目录可以不存在（会自动创建）
+            if os.path.exists(path):
+                if not os.path.isdir(path):
+                    return JSONResponse({
+                        "valid": False,
+                        "message": "路径不是目录"
+                    })
+                return JSONResponse({
+                    "valid": True,
+                    "message": "目录已存在"
+                })
+            else:
+                # 检查父目录是否存在
+                parent = os.path.dirname(path)
+                if os.path.exists(parent):
+                    return JSONResponse({
+                        "valid": True,
+                        "message": "目录将被创建"
+                    })
+                else:
+                    return JSONResponse({
+                        "valid": False,
+                        "message": "父目录不存在"
+                    })
+    
+    except Exception as e:
+        logger.error(f"验证路径失败: {e}")
+        return JSONResponse({
+            "valid": False,
+            "message": str(e)
+        })
 
 
 @app.post("/api/process")
